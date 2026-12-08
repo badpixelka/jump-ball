@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Словопад</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+--fb-bg:#ffffff; --fb-text:#16181d; --fb-hint:#8a94a3; --fb-btn:#2f9bf0; --fb-btn-text:#ffffff; --fb-sec:#f1f4f8;
+--bg: var(--tg-theme-bg-color, var(--fb-bg));
+--text: var(--tg-theme-text-color, var(--fb-text));
+--hint: var(--tg-theme-hint-color, var(--fb-hint));
+--btn: var(--tg-theme-button-color, var(--fb-btn));
+--btn-text: var(--tg-theme-button-text-color, var(--fb-btn-text));
+--sec: var(--tg-theme-secondary-bg-color, var(--fb-sec));
+--red: #e5484d; --green: #2fb36b; --gold: #f5b301;
+--safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+--safe-bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
+}
+:root.dark{ --fb-bg:#17212b; --fb-text:#f5f5f5; --fb-hint:#708499; --fb-btn:#5288c1; --fb-sec:#232e3c; }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.hidden{display:none !important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;
+padding:calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px)}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.primary{display:block;width:100%;padding:15px;border-radius:14px;background:var(--btn);color:var(--btn-text);
+font-size:17px;font-weight:700;transition:transform .1s}
+.secondary{display:block;width:100%;padding:14px;border-radius:14px;background:var(--sec);color:var(--text);
+font-size:16px;font-weight:600;transition:transform .1s}
+.primary:active,.secondary:active{transform:scale(.97)}
+.card{background:var(--sec);border-radius:18px;padding:16px}
+.muted{color:var(--hint)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- menu ---------- */
+#menu{justify-content:space-between;gap:14px}
+.hero{text-align:center;padding-top:6px}
+.illus{position:relative;height:118px;margin:0 auto 10px;width:220px}
+.illus .drop{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:9px 16px;border-radius:12px;
+background:var(--btn);color:var(--btn-text);font-weight:800;font-size:17px;box-shadow:0 8px 18px rgba(0,0,0,.18);
+animation:fall 2.4s ease-in infinite}
+@keyframes fall{0%{transform:translate(-50%,-6px);opacity:0}12%{opacity:1}80%{transform:translate(-50%,46px);opacity:1}100%{transform:translate(-50%,52px) scale(1.25);opacity:0}}
+.illus .pills{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.illus .pills i{height:18px;border-radius:8px;background:var(--sec)}
+.illus .pills i:nth-child(2){animation:ok 2.4s infinite}
+@keyframes ok{0%,78%{background:var(--sec)}84%,100%{background:var(--green)}}
+h1{font-size:32px;font-weight:800;letter-spacing:-.5px}
+.hello{margin-top:4px;font-size:15px;color:var(--hint);font-weight:600;min-height:18px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--sec);border-radius:14px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--hint);font-weight:600}
+.field-label{font-size:13px;font-weight:700;color:var(--hint);margin:0 4px 6px}
+select{width:100%;font:inherit;font-size:16px;padding:13px 40px 13px 14px;border-radius:14px;border:0;
+background:var(--sec) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238a94a3' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;
+color:var(--text);-webkit-appearance:none;appearance:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--sec);border-radius:14px;padding:4px;gap:4px}
+.seg button{padding:10px;border-radius:10px;font-weight:700;font-size:15px;color:var(--hint)}
+.seg button.on{background:var(--bg);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.controls{display:flex;flex-direction:column;gap:12px}
+.actions{display:flex;flex-direction:column;gap:10px}
+.source{text-align:center;font-size:12px;color:var(--hint)}
+/* ---------- game ---------- */
+#game{padding-left:12px;padding-right:12px;gap:10px}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+.hud .score{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;min-width:70px}
+.hud .score.pop{animation:pop .25s ease-out}
+@keyframes pop{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+.combo{font-size:14px;font-weight:800;color:var(--gold);opacity:0;transition:opacity .2s}
+.combo.on{opacity:1}
+.hearts{font-size:20px;letter-spacing:2px;color:var(--red)}
+.hearts .lost{color:var(--hint);opacity:.35}
+.pausebtn{width:40px;height:40px;border-radius:12px;background:var(--sec);font-weight:900;font-size:14px}
+#field{position:relative;flex:1;border-radius:20px;overflow:hidden;
+background:linear-gradient(to bottom, transparent 0, transparent calc(100% - 70px), rgba(229,72,77,.16) 100%), var(--sec)}
+#field::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--red);opacity:.6}
+#block{position:absolute;left:50%;top:0;width:min(86%,440px);transform:translateX(-50%);padding:16px 18px;border-radius:18px;
+background:var(--btn);color:var(--btn-text);text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.2);will-change:top}
+#block .w{font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+#block .ans{margin-top:8px;font-size:16px;font-weight:600;opacity:.95;overflow-wrap:anywhere}
+#block .ex{margin-top:6px;font-size:13px;opacity:.8;font-style:italic;overflow-wrap:anywhere}
+#block.hot{background:#f08c2e}
+#block.bad{background:var(--red);animation:shake .4s}
+#block.good{animation:boom .32s ease-out forwards}
+@keyframes shake{0%,100%{margin-left:0}20%{margin-left:-10px}40%{margin-left:9px}60%{margin-left:-6px}80%{margin-left:4px}}
+@keyframes boom{to{transform:translateX(-50%) scale(1.35);opacity:0}}
+.spark{position:absolute;width:9px;height:9px;border-radius:50%;pointer-events:none;animation:spark .6s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.float{position:absolute;font-weight:800;font-size:20px;color:var(--green);pointer-events:none;animation:up .8s ease-out forwards;transform:translateX(-50%)}
+@keyframes up{to{margin-top:-50px;opacity:0}}
+.tapnext{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;color:var(--hint);font-weight:600}
+#opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opt{height:clamp(62px,11.5vh,98px);padding:6px 10px;border-radius:14px;background:var(--sec);overflow:hidden;
+font-weight:650;line-height:1.2;display:flex;align-items:center;justify-content:center;text-align:center;
+overflow-wrap:anywhere;transition:transform .08s,background .15s,color .15s;border:2px solid transparent}
+.opt:active{transform:scale(.97)}
+.opt.right{background:var(--green);color:#fff}
+.opt.wrong{background:var(--red);color:#fff}
+.opt.dim{opacity:.5}
+/* ---------- overlays & screens ---------- */
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.35);z-index:10}
+.overlay .card{width:min(340px,100%);background:var(--bg);text-align:center;padding:24px 20px;box-shadow:0 14px 40px rgba(0,0,0,.25)}
+.overlay h2{font-size:22px;margin-bottom:16px}
+.overlay .actions{gap:8px}
+#over{gap:14px}
+.big{font-size:72px;font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin-top:4px}
+.center{text-align:center}
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--gold);color:#3d2a00;font-size:14px;font-weight:800}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:15px}
+.row b{font-weight:700;flex:1 1 45%;overflow-wrap:break-word}
+.row span{color:var(--hint);text-align:right;flex:1 1 55%;overflow-wrap:break-word}
+.card h3{font-size:13px;font-weight:800;color:var(--hint);text-transform:none;margin-bottom:10px}
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.topbar h2{font-size:24px;font-weight:800}
+.back{width:40px;height:40px;border-radius:12px;background:var(--sec);font-size:20px;font-weight:700}
+#stats .scroll{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kv div b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.kv div span{font-size:13px;color:var(--hint);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:130px;margin:6px 0 4px}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;gap:4px}
+.bar .stack{width:100%;max-width:34px;display:flex;flex-direction:column-reverse;border-radius:8px;overflow:hidden;min-height:4px;background:var(--bg)}
+.bar .c{background:var(--btn)}
+.bar .x{background:var(--red);opacity:.7}
+.bar .n{font-size:11px;font-weight:700;color:var(--hint);font-variant-numeric:tabular-nums}
+.bar .d{font-size:12px;font-weight:700;color:var(--hint)}
+.bar.today .d{color:var(--text)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--hint);font-weight:600;margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.progress{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bg);margin:6px 0 10px}
+.progress div{height:100%}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:700;font-size:15px;padding:6px 2px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:" ›";color:var(--hint)}
+details[open] summary::after{content:" ⌄"}
+details .list{margin-top:6px}
+.lvl{display:inline-flex;gap:3px;vertical-align:middle}
+.lvl i{width:6px;height:6px;border-radius:50%;background:var(--hint);opacity:.3}
+.lvl i.on{background:var(--green);opacity:1}
+</style>
+</head>
+<body>
+<!-- МЕНЮ -->
+<section id="menu" class="screen scroll">
+<div class="hero">
+<div class="illus" aria-hidden="true">
+<div class="drop">serendipity</div>
+<div class="pills"><i></i><i></i><i></i><i></i></div>
+</div>
+<h1>Словопад</h1>
+<div class="hello" id="hello"></div>
+</div>
+<div class="tiles">
+<div class="tile"><b id="tBest">0</b><span>рекорд</span></div>
+<div class="tile"><b id="tMastered">0</b><span id="tMasteredLbl">выучено</span></div>
+<div class="tile"><b id="tToday">0</b><span>верно сегодня</span></div>
+</div>
+<div class="controls">
+<div>
+<div class="field-label">Набор слов</div>
+<select id="groupSel"></select>
+</div>
+<div>
+<div class="field-label">Направление</div>
+<div class="seg" id="modeSeg">
+<button data-mode="en">EN → RU</button>
+<button data-mode="ru">RU → EN</button>
+</div>
+</div>
+</div>
+<div class="actions">
+<button class="primary" id="playBtn">Играть</button>
+<button class="secondary" id="statsBtn">Статистика</button>
+<div class="source" id="source">Загружаю слова…</div>
+</div>
+</section>
+<!-- ИГРА -->
+<section id="game" class="screen hidden">
+<div class="hud">
+<div>
+<div class="score" id="score">0</div>
+<div class="combo" id="combo">×2 комбо</div>
+</div>
+<div class="hearts" id="hearts"></div>
+<button class="pausebtn" id="pauseBtn" aria-label="Пауза">II</button>
+</div>
+<div id="field">
+<div id="block"><div class="w"></div></div>
+<div class="tapnext hidden" id="tapnext">Нажми, чтобы продолжить</div>
+</div>
+<div id="opts">
+<button class="opt" data-i="0"></button>
+<button class="opt" data-i="1"></button>
+<button class="opt" data-i="2"></button>
+<button class="opt" data-i="3"></button>
+</div>
+</section>
+<!-- ИТОГИ -->
+<section id="over" class="screen scroll hidden">
+<div class="center" style="margin-top:8px">
+<div class="muted" style="font-weight:700">Игра окончена</div>
+<div class="big" id="oScore">0</div>
+<div class="muted" id="oBest" style="font-weight:600;margin-top:6px"></div>
+<div style="margin-top:10px" class="hidden" id="oNew"><span class="badge">🎉 Новый рекорд!</span></div>
+</div>
+<div class="facts">
+<div class="tile"><b id="oCorrect">0</b><span>верно</span></div>
+<div class="tile"><b id="oAcc">0%</b><span>точность</span></div>
+<div class="tile"><b id="oMastered">0</b><span>выучено</span></div>
+</div>
+<div class="card hidden" id="oMistakesCard">
+<h3>Повтори эти слова</h3>
+<div class="list" id="oMistakes"></div>
+</div>
+<div class="actions" style="margin-top:auto">
+<button class="primary" id="againBtn">Ещё раз</button>
+<button class="secondary" id="menuBtn">В меню</button>
+</div>
+</section>
+<!-- СТАТИСТИКА -->
+<section id="stats" class="screen hidden">
+<div class="topbar">
+<button class="back" id="backBtn" aria-label="Назад">‹</button>
+<h2>Статистика</h2>
+</div>
+<div class="scroll" style="flex:1">
+<div class="card">
+<h3>Рекорды</h3>
+<div class="kv">
+<div><b id="sBest">0</b><span>лучший счёт</span></div>
+<div><b id="sCombo">0</b><span>лучшее комбо</span></div>
+<div><b id="sGames">0</b><span>игр всего</span></div>
+<div><b id="sAnswers">0</b><span>ответов всего</span></div>
+</div>
+</div>
+<div class="card">
+<h3>Сегодня</h3>
+<div class="kv">
+<div><b id="dCorrect">0</b><span id="dCorrectLbl">верных ответов</span></div>
+<div><b id="dAcc">—</b><span>точность</span></div>
+<div><b id="dMastered">0</b><span>новых выученных</span></div>
+<div><b id="dTime">0 мин</b><span>в игре</span></div>
+</div>
+</div>
+<div class="card">
+<h3>За 7 дней</h3>
+<div class="legend"><span><i style="background:var(--btn)"></i>верно</span><span><i style="background:var(--red);opacity:.7"></i>ошибки</span></div>
+<div class="bars" id="weekBars"></div>
+<div class="kv" style="margin-top:12px">
+<div><b id="wCorrect">0</b><span>верных ответов</span></div>
+<div><b id="wAcc">—</b><span>точность</span></div>
+<div><b id="wMastered">0</b><span>выучено слов</span></div>
+<div><b id="wTime">0 мин</b><span>в игре</span></div>
+</div>
+</div>
+<div class="card">
+<h3>Слова</h3>
+<div class="progress" id="wordProgress"></div>
+<div class="legend" id="wordLegend"></div>
+<div class="muted" style="font-size:13px">Слово считается выученным после 4 верных ответов подряд.</div>
+<details id="masteredDetails">
+<summary id="masteredSummary">Выученные слова</summary>
+<div class="list" id="masteredList"></div>
+</details>
+<details>
+<summary>Трудные слова</summary>
+<div class="list" id="hardList"></div>
+</details>
+</div>
+</div>
+</section>
+<div id="pause" class="overlay hidden">
+<div class="card">
+<h2>Пауза</h2>
+<div class="actions">
+<button class="primary" id="resumeBtn">Продолжить</button>
+<button class="secondary" id="quitBtn">Закончить игру</button>
+</div>
+</div>
+</div>
+<script>
+{
+'use strict';
+/* ================= Настройки ================= */
+const SHEET_ID = '1WtflPcDmMC3TyLjgbckcNyRG_RtypN1FFXLQP17Nfbg';
+const SHEET_GID = '0';
+const EMBEDDED_ROWS = [];
+const MASTER_BOX = 4;   // столько верных ответов подряд — слово выучено
+const LIVES = 3;
+/* ================= Telegram ================= */
+const tg = (window.Telegram && window.Telegram.WebApp) || null;
+const inTG = !!(tg && tg.initData);
+const ver = v => !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v));
+if (!(tg && tg.themeParams && tg.themeParams.bg_color) && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) {
+document.documentElement.classList.add('dark');
+}
+if (tg) {
+try { tg.ready(); tg.expand(); } catch (e) {}
+if (inTG) {
+try { if (ver('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+try { if (ver('6.1')) { tg.setHeaderColor('bg_color'); if (tg.themeParams.bg_color) tg.setBackgroundColor(tg.themeParams.bg_color); } } catch (e) {}
+}
+}
+function haptic(type, arg) {
+if (!inTG || !ver('6.1')) return;
+try {
+const h = tg.HapticFeedback;
+if (type === 'impact') h.impactOccurred(arg);
+else if (type === 'notify') h.notificationOccurred(arg);
+else h.selectionChanged();
+} catch (e) {}
+}
+const backBtn = {
+show(fn) { if (!inTG || !ver('6.1')) return; try { tg.BackButton.offClick(this._fn || (() => {})); this._fn = fn; tg.BackButton.onClick(fn); tg.BackButton.show(); } catch (e) {} },
+hide() { if (!inTG || !ver('6.1')) return; try { if (this._fn) tg.BackButton.offClick(this._fn); tg.BackButton.hide(); } catch (e) {} }
+};
+/* ================= Утилиты ================= */
+const $ = id => document.getElementById(id);
+const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').replace(/[;]+$/, '').trim();
+const lc = s => clean(s).toLowerCase();
+const hasCyr = s => /[а-яё]/i.test(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+function dayKey(d = new Date()) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function plural(n, f) { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? f[2] : b > 1 && b < 5 ? f[1] : b === 1 ? f[0] : f[2]; }
+const fmtMin = s => { if (s > 0 && s < 60) return '<1 мин'; const m = Math.round(s / 60); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60} мин`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+/* ================= Разбор таблицы ================= */
+const HEADER_RE = /\b\d{1,2}[./]\d{1,2}\b/;
+const EMOJI_RE = /^\p{Extended_Pictographic}/u;
+function parseRows(rows) {
+const groups = [];
+let cur = { name: 'Первые слова', words: [] };
+groups.push(cur);
+let prev = null, seen = new Set();
+rows.forEach((r, i) => {
+let a = clean(r[0]), b = clean(r[1]), c = clean(r[2]);
+if (i === 0 && /^word$/i.test(a)) return;
+if (!a) return;
+if (!b) {
+const m = a.match(/^(.+?)\s+[—–]\s+(.+)$/);
+if (m) { a = clean(m[1]); b = clean(m[2]); }
+else if (EMOJI_RE.test(a)) return;
+else if (HEADER_RE.test(a) || /^words from/i.test(a)) {
+cur = { name: a.length > 42 ? a.slice(0, 40) + '…' : a, words: [] };
+groups.push(cur); prev = null; seen = new Set(); return;
+} else {
+if (prev && !prev.ex && a.split(' ').length >= 3) prev.ex = a;
+return;
+}
+}
+if (lc(a) === lc(b)) return;
+const k = lc(a);
+if (seen.has(k)) return;
+seen.add(k);
+const w = { w: a, t: b, ex: c && lc(c) !== lc(b) ? c : '', id: hash(k) };
+cur.words.push(w); prev = w;
+});
+const out = groups.filter(g => g.words.length);
+out.forEach((g, gi) => g.words.forEach(w => { w.g = gi; w.key = w.id + '|' + lc(w.t); }));
+return out;
+}
+function loadSheet() {
+return new Promise((resolve, reject) => {
+const cb = '__wd' + Date.now();
+const s = document.createElement('script');
+const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 7000);
+function cleanup() { clearTimeout(timer); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); }
+window[cb] = resp => {
+cleanup();
+try {
+if (!resp || resp.status === 'error') throw new Error('sheet error');
+const rows = resp.table.rows.map(r => [0, 1, 2].map(i => (r.c && r.c[i] && r.c[i].v != null) ? String(r.c[i].v) : ''));
+resolve(rows);
+} catch (e) { reject(e); }
+};
+s.onerror = () => { cleanup(); reject(new Error('load error')); };
+s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&headers=1&tq=${encodeURIComponent('select A,B,C')}&tqx=responseHandler:${cb}`;
+document.head.appendChild(s);
+});
+}
+/* ================= Хранилище ================= */
+// data = { u: обновлено, best, bestCombo, games, ans, w: {id: [box, верно, ошибок, день, былоВыучено]}, d: {день: {a,c,g,t,m,n,b}} }
+let data = { u: 0, best: 0, bestCombo: 0, games: 0, ans: 0, w: {}, d: {}, mode: 'en', group: 'all' };
+const CHUNK = 3800;
+const cloudOK = () => inTG && ver('6.9');
+const Store = {
+load() {
+return new Promise(resolve => {
+let local = null;
+try { local = JSON.parse(localStorage.getItem('wordrain_state') || 'null'); } catch (e) {}
+const finish = cloud => {
+const pick = [local, cloud].filter(Boolean).sort((x, y) => (y.u || 0) - (x.u || 0))[0];
+if (pick) data = Object.assign(data, pick);
+resolve();
+};
+if (!cloudOK()) return finish(null);
+try {
+tg.CloudStorage.getItem('n', (err, n) => {
+n = +n || 0;
+if (err || !n) return finish(null);
+const keys = Array.from({ length: n }, (_, i) => 'c' + i);
+tg.CloudStorage.getItems(keys, (err2, vals) => {
+if (err2 || !vals) return finish(null);
+try { finish(JSON.parse(keys.map(k => vals[k] || '').join(''))); } catch (e) { finish(null); }
+});
+});
+} catch (e) { finish(null); }
+});
+},
+_t: null,
+save(now) {
+clearTimeout(this._t);
+const run = () => {
+pruneDays();
+data.u = Date.now();
+const str = JSON.stringify(data);
+try { localStorage.setItem('wordrain_state', str); } catch (e) {}
+if (!cloudOK()) return;
+try {
+const n = Math.ceil(str.length / CHUNK);
+for (let i = 0; i < n; i++) tg.CloudStorage.setItem('c' + i, str.slice(i * CHUNK, (i + 1) * CHUNK));
+tg.CloudStorage.setItem('n', String(n));
+} catch (e) {}
+};
+if (now) run(); else this._t = setTimeout(run, 2500);
+}
+};
+function pruneDays() {
+const keys = Object.keys(data.d).sort();
+while (keys.length > 60) delete data.d[keys.shift()];
+}
+const today = () => (data.d[dayKey()] = data.d[dayKey()] || { a: 0, c: 0, g: 0, t: 0, m: 0, n: 0, b: 0 });
+const box = id => (data.w[id] ? data.w[id][0] : 0);
+/* ================= Слова ================= */
+let groups = [], allWords = [], source = '';
+function setWords(rows, label) {
+const g = parseRows(rows);
+if (!g.length) return false;
+groups = g;
+const seen = new Set();
+allWords = [];
+groups.forEach(gr => gr.words.forEach(w => { if (!seen.has(w.key)) { seen.add(w.key); allWords.push(w); } }));
+source = label;
+return true;
+}
+function uniqueIds(list) { return [...new Set(list.map(w => w.id))]; }
+/* ================= Меню ================= */
+const greetUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+if (greetUser && greetUser.first_name) $('hello').textContent = `Привет, ${greetUser.first_name}!`;
+function renderMenu() {
+const ids = uniqueIds(allWords);
+const mastered = ids.filter(id => box(id) >= MASTER_BOX).length;
+$('tBest').textContent = data.best;
+$('tMastered').textContent = mastered;
+$('tMasteredLbl').textContent = `из ${ids.length} выучено`;
+$('tToday').textContent = today().c;
+const sel = $('groupSel');
+sel.textContent = '';
+const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; sel.appendChild(o); };
+add('all', `Все слова (${ids.length})`);
+add('weak', 'Невыученные и трудные');
+for (let i = groups.length - 1; i >= 0; i--) add(String(i), `${groups[i].name} (${groups[i].words.length})`);
+sel.value = [...sel.options].some(o => o.value === data.group) ? data.group : 'all';
+document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === data.mode));
+$('source').textContent = source;
+}
+$('groupSel').addEventListener('change', e => { data.group = e.target.value; Store.save(); });
+$('modeSeg').addEventListener('click', e => {
+const b = e.target.closest('button'); if (!b) return;
+data.mode = b.dataset.mode; haptic('select'); renderMenu(); Store.save();
+});
+/* ================= Экраны ================= */
+const screens = ['menu', 'game', 'over', 'stats'];
+function showScreen(name) {
+screens.forEach(s => $(s).classList.toggle('hidden', s !== name));
+if (name === 'stats' || name === 'over') backBtn.show(goMenu); else backBtn.hide();
+}
+function goMenu() { renderMenu(); showScreen('menu'); }
+/* ================= Игра ================= */
+const field = $('field'), block = $('block'), blockW = block.querySelector('.w');
+const optBtns = [...document.querySelectorAll('.opt')];
+let G = null; // состояние текущей игры
+function poolFor(sel) {
+if (sel === 'all') return allWords.slice();
+if (sel === 'weak') {
+const weak = allWords.filter(w => box(w.id) < MASTER_BOX);
+return weak.length >= 4 ? weak : allWords.slice();
+}
+const g = groups[+sel];
+return g ? g.words.slice() : allWords.slice();
+}
+function startGame() {
+if (!allWords.length) return;
+const pool = poolFor($('groupSel').value);
+G = {
+pool, mode: data.mode, score: 0, combo: 0, maxCombo: 0, lives: LIVES, correct: 0, total: 0,
+mastered: 0, mistakes: [], history: [], word: null, opts: [], answer: -1,
+t0: 0, dur: 8, elapsed: 0, paused: false, locked: false, waitingTap: false, playTime: 0, lastFrame: performance.now()
+};
+const d = today(); d.g++; data.games++;
+$('score').textContent = '0';
+renderHearts(); renderCombo();
+showScreen('game');
+haptic('impact', 'soft');
+requestAnimationFrame(() => nextWord());
+}
+function pickWord() {
+const pool = G.pool;
+const avoid = new Set(G.history.slice(-Math.min(6, pool.length - 1)));
+let total = 0; const cand = [];
+for (const w of pool) {
+if (avoid.has(w.key)) continue;
+const s = data.w[w.id];
+const b = s ? s[0] : 0;
+let wt = (6 - Math.min(b, 5)) ** 2;
+if (!s) wt *= 1.3;
+else if (s[2] > s[1]) wt *= 1.6;
+cand.push([w, wt]); total += wt;
+}
+let r = Math.random() * total;
+for (const [w, wt] of cand) { if ((r -= wt) <= 0) return w; }
+return cand.length ? cand[cand.length - 1][0] : pool[0];
+}
+function makeOptions(word, mode) {
+const field = mode === 'en' ? 't' : 'w';
+const ans = word[field];
+const cyr = hasCyr(ans);
+const used = new Set([lc(ans)]);
+const out = [];
+const take = (list, strict) => {
+for (const x of shuffle(list.slice())) {
+if (out.length >= 3) return;
+const v = x[field];
+if (!v || used.has(lc(v))) continue;
+if (strict && hasCyr(v) !== cyr) continue;
+out.push(v); used.add(lc(v));
+}
+};
+const own = groups[word.g] ? groups[word.g].words : [];
+take(own, true);
+if (out.length < 3) take(allWords, true);
+if (out.length < 3) take(allWords, false);
+const opts = shuffle([ans, ...out]);
+return { opts, answer: opts.indexOf(ans) };
+}
+function fitText(el, max, min) {
+let fs = max;
+el.style.fontSize = fs + 'px';
+while (fs > min && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+fs--; el.style.fontSize = fs + 'px';
+}
+}
+function nextWord() {
+if (!G) return;
+const w = pickWord();
+G.word = w;
+G.history.push(w.key);
+const { opts, answer } = makeOptions(w, G.mode);
+G.opts = opts; G.answer = answer;
+const prompt = G.mode === 'en' ? w.w : w.t;
+const level = Math.floor(G.correct / 6);
+G.dur = Math.max(4, 9.5 - level * 0.55) + Math.min(3, prompt.length / 20);
+G.elapsed = 0; G.locked = false; G.waitingTap = false;
+block.className = '';
+block.textContent = '';
+const p = document.createElement('div'); p.className = 'w'; p.textContent = prompt;
+p.style.fontSize = (prompt.length > 60 ? 17 : prompt.length > 30 ? 21 : 26) + 'px';
+block.appendChild(p);
+block.style.top = '0px';
+$('tapnext').classList.add('hidden');
+optBtns.forEach((b, i) => {
+b.className = 'opt';
+b.textContent = opts[i] || '—';
+b.disabled = !opts[i];
+b.style.fontSize = '';
+});
+optBtns.forEach(b => fitText(b, 17, 10));
+const s = data.w[w.id];
+if (!s) { today().n++; }
+G.lastFrame = performance.now();
+}
+function frame(now) {
+requestAnimationFrame(frame);
+if (!G || $('game').classList.contains('hidden')) return;
+const dt = Math.min(0.1, (now - G.lastFrame) / 1000);
+G.lastFrame = now;
+if (G.paused) return;
+G.playTime += dt;
+if (G.locked) return;
+G.elapsed += dt;
+const k = Math.min(1, G.elapsed / G.dur);
+const maxTop = field.clientHeight - block.offsetHeight - 6;
+block.style.top = Math.max(0, maxTop * k) + 'px';
+block.classList.toggle('hot', k > 0.72);
+if (k >= 1) answer(-1);
+}
+requestAnimationFrame(frame);
+function updateWordStat(w, ok) {
+const s = data.w[w.id] || [0, 0, 0, 0, 0];
+const before = s[0];
+if (ok) { s[0] = Math.min(5, s[0] + 1); s[1]++; }
+else { s[0] = s[0] >= 3 ? 1 : 0; s[2]++; }
+s[3] = Math.floor(Date.now() / 86400000);
+let newlyMastered = false;
+if (before < MASTER_BOX && s[0] >= MASTER_BOX && !s[4]) { s[4] = 1; newlyMastered = true; }
+data.w[w.id] = s;
+return newlyMastered;
+}
+function answer(i) {
+if (!G || G.locked) return;
+G.locked = true;
+const ok = i === G.answer;
+const d = today();
+G.total++; d.a++; data.ans++;
+if (ok) {
+G.correct++; d.c++;
+G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+const k = Math.min(1, G.elapsed / G.dur);
+const gain = 10 + Math.round((1 - k) * 10) + Math.min(20, (G.combo - 1) * 2);
+G.score += gain;
+const sc = $('score'); sc.textContent = G.score; sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+if (updateWordStat(G.word, true)) { G.mastered++; d.m++; }
+optBtns[i].classList.add('right');
+burst(gain);
+block.classList.add('good');
+haptic(G.combo % 5 === 0 ? 'notify' : 'impact', G.combo % 5 === 0 ? 'success' : 'light');
+renderCombo();
+Store.save();
+setTimeout(() => { if (G && !G.paused) nextWord(); else if (G) G.pendingNext = true; }, 380);
+} else {
+G.combo = 0; G.lives--;
+updateWordStat(G.word, false);
+G.mistakes.push(G.word);
+optBtns[G.answer].classList.add('right');
+if (i >= 0) optBtns[i].classList.add('wrong');
+optBtns.forEach((b, j) => { if (j !== G.answer && j !== i) b.classList.add('dim'); });
+block.classList.remove('hot'); block.classList.add('bad');
+const a = document.createElement('div'); a.className = 'ans';
+a.textContent = '= ' + (G.mode === 'en' ? G.word.t : G.word.w);
+block.appendChild(a);
+if (G.word.ex) { const e = document.createElement('div'); e.className = 'ex'; e.textContent = G.word.ex; block.appendChild(e); }
+const maxTop = field.clientHeight - block.offsetHeight - 6;
+if (parseFloat(block.style.top) > maxTop) block.style.top = Math.max(0, maxTop) + 'px';
+haptic('notify', 'error');
+renderHearts(); renderCombo();
+Store.save();
+G.waitingTap = true;
+$('tapnext').textContent = G.lives > 0 ? 'Нажми, чтобы продолжить' : 'Нажми, чтобы увидеть итоги';
+setTimeout(() => { if (G && G.waitingTap) $('tapnext').classList.remove('hidden'); }, 500);
+G.autoNext = setTimeout(() => continueAfterMistake(), 3500);
+}
+}
+function continueAfterMistake() {
+if (!G || !G.waitingTap || G.paused) return;
+clearTimeout(G.autoNext);
+G.waitingTap = false;
+if (G.lives <= 0) endGame(); else nextWord();
+}
+function burst(gain) {
+const fr = field.getBoundingClientRect(), br = block.getBoundingClientRect();
+const cx = br.left - fr.left + br.width / 2, cy = br.top - fr.top + br.height / 2;
+const cols = ['var(--btn)', 'var(--green)', 'var(--gold)'];
+for (let i = 0; i < 14; i++) {
+const s = document.createElement('i'); s.className = 'spark';
+const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 80;
+s.style.left = cx + 'px'; s.style.top = cy + 'px'; s.style.background = cols[i % 3];
+s.style.setProperty('--dx', Math.cos(a) * r + 'px'); s.style.setProperty('--dy', Math.sin(a) * r + 'px');
+field.appendChild(s); setTimeout(() => s.remove(), 650);
+}
+const f = document.createElement('div'); f.className = 'float'; f.textContent = '+' + gain;
+f.style.left = cx + 'px'; f.style.top = (cy - 20) + 'px';
+field.appendChild(f); setTimeout(() => f.remove(), 850);
+}
+function renderHearts() {
+const h = $('hearts'); h.textContent = '';
+for (let i = 0; i < LIVES; i++) { const s = document.createElement('span'); s.textContent = '♥'; if (i >= G.lives) s.className = 'lost'; h.appendChild(s); }
+}
+function renderCombo() {
+const c = $('combo');
+c.textContent = `×${G.combo} комбо`;
+c.classList.toggle('on', G.combo >= 2);
+}
+function endGame() {
+if (!G) return;
+const g = G; G = null;
+const d = today();
+d.t += g.playTime;
+d.b = Math.max(d.b || 0, g.score);
+const isNew = g.score > data.best && g.score > 0;
+if (isNew) data.best = g.score;
+data.bestCombo = Math.max(data.bestCombo, g.maxCombo);
+Store.save(true);
+$('oScore').textContent = g.score;
+$('oBest').textContent = `Рекорд: ${data.best}`;
+$('oNew').classList.toggle('hidden', !isNew);
+$('oCorrect').textContent = `${g.correct}/${g.total}`;
+$('oAcc').textContent = pct(g.correct, g.total);
+$('oMastered').textContent = g.mastered;
+const list = $('oMistakes'); list.textContent = '';
+const uniq = []; const seen = new Set();
+g.mistakes.forEach(w => { if (!seen.has(w.key)) { seen.add(w.key); uniq.push(w); } });
+uniq.forEach(w => list.appendChild(wordRow(w)));
+$('oMistakesCard').classList.toggle('hidden', !uniq.length);
+showScreen('over');
+haptic('notify', isNew ? 'success' : 'warning');
+}
+function wordRow(w, right) {
+const r = document.createElement('div'); r.className = 'row';
+const b = document.createElement('b'); b.textContent = w.w;
+const s = document.createElement('span');
+if (right) s.appendChild(right); else s.textContent = w.t;
+r.append(b, s);
+return r;
+}
+/* ---------- пауза ---------- */
+function pause() {
+if (!G || G.paused) return;
+G.paused = true;
+$('pause').classList.remove('hidden');
+}
+function resume() {
+if (!G) return;
+G.paused = false; G.lastFrame = performance.now();
+$('pause').classList.add('hidden');
+if (G.pendingNext) { G.pendingNext = false; nextWord(); }
+else if (G.waitingTap) { clearTimeout(G.autoNext); G.autoNext = setTimeout(() => continueAfterMistake(), 2500); }
+}
+/* ================= Статистика ================= */
+function renderStats() {
+$('sBest').textContent = data.best;
+$('sCombo').textContent = data.bestCombo;
+$('sGames').textContent = data.games;
+$('sAnswers').textContent = data.ans;
+const t = today();
+$('dCorrect').textContent = t.c;
+$('dCorrectLbl').textContent = `${plural(t.c, ['верный ответ', 'верных ответа', 'верных ответов'])} из ${t.a}`;
+$('dAcc').textContent = pct(t.c, t.a);
+$('dMastered').textContent = t.m;
+$('dTime').textContent = fmtMin(t.t);
+const names = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const days = [];
+for (let i = 6; i >= 0; i--) { const dt = new Date(); dt.setDate(dt.getDate() - i); days.push([dt, data.d[dayKey(dt)] || { a: 0, c: 0, m: 0, t: 0 }]); }
+const max = Math.max(1, ...days.map(([, v]) => v.a));
+const bars = $('weekBars'); bars.textContent = '';
+let wa = 0, wc = 0, wm = 0, wt = 0;
+days.forEach(([dt, v], i) => {
+wa += v.a; wc += v.c; wm += v.m || 0; wt += v.t || 0;
+const bar = document.createElement('div'); bar.className = 'bar' + (i === 6 ? ' today' : '');
+const n = document.createElement('div'); n.className = 'n'; n.textContent = v.a ? v.c : '';
+const st = document.createElement('div'); st.className = 'stack';
+st.style.height = Math.max(4, v.a / max * 100) + '%';
+const c = document.createElement('div'); c.className = 'c'; c.style.height = (v.a ? v.c / v.a * 100 : 0) + '%';
+const x = document.createElement('div'); x.className = 'x'; x.style.height = (v.a ? (v.a - v.c) / v.a * 100 : 0) + '%';
+st.append(c, x);
+const dl = document.createElement('div'); dl.className = 'd'; dl.textContent = i === 6 ? 'Сег' : names[dt.getDay()];
+bar.append(n, st, dl); bars.appendChild(bar);
+});
+$('wCorrect').textContent = wc;
+$('wAcc').textContent = pct(wc, wa);
+$('wMastered').textContent = wm;
+$('wTime').textContent = fmtMin(wt);
+// прогресс по словам
+const byId = new Map();
+allWords.forEach(w => { if (!byId.has(w.id)) byId.set(w.id, w); });
+const words = [...byId.values()];
+const mastered = words.filter(w => box(w.id) >= MASTER_BOX);
+const learning = words.filter(w => data.w[w.id] && box(w.id) < MASTER_BOX);
+const fresh = words.length - mastered.length - learning.length;
+const prog = $('wordProgress'); prog.textContent = '';
+[[mastered.length, 'var(--green)'], [learning.length, 'var(--btn)'], [fresh, 'transparent']].forEach(([n, col]) => {
+const dv = document.createElement('div'); dv.style.width = (words.length ? n / words.length * 100 : 0) + '%'; dv.style.background = col; prog.appendChild(dv);
+});
+const lg = $('wordLegend'); lg.textContent = '';
+[[`выучено ${mastered.length}`, 'var(--green)'], [`учу ${learning.length}`, 'var(--btn)'], [`новые ${fresh}`, 'var(--bg)']].forEach(([txt, col]) => {
+const sp = document.createElement('span'); const ic = document.createElement('i'); ic.style.background = col; sp.append(ic, txt); lg.appendChild(sp);
+});
+$('masteredSummary').textContent = `Выученные слова (${mastered.length})`;
+const ml = $('masteredList'); ml.textContent = '';
+if (!mastered.length) { const p = document.createElement('div'); p.className = 'muted'; p.style.fontSize = '14px'; p.textContent = 'Пока нет — сыграй пару раундов!'; ml.appendChild(p); }
+mastered.sort((a, b) => a.w.localeCompare(b.w)).forEach(w => ml.appendChild(wordRow(w)));
+const hard = words.filter(w => data.w[w.id] && data.w[w.id][2] > 0 && box(w.id) < MASTER_BOX)
+.sort((a, b) => (data.w[b.id][2] - data.w[b.id][1] * 0.5) - (data.w[a.id][2] - data.w[a.id][1] * 0.5)).slice(0, 15);
+const hl = $('hardList'); hl.textContent = '';
+if (!hard.length) { const p = document.createElement('div'); p.className = 'muted'; p.style.fontSize = '14px'; p.textContent = 'Ошибок пока не было.'; hl.appendChild(p); }
+hard.forEach(w => {
+const s = data.w[w.id];
+const sp = document.createElement('span');
+const tr = document.createElement('div'); tr.textContent = w.t;
+const cnt = document.createElement('div'); cnt.style.fontSize = '12px'; cnt.style.marginTop = '2px';
+cnt.textContent = `ошибок ${s[2]} · верно ${s[1]}`;
+sp.append(tr, cnt);
+hl.appendChild(wordRow(w, sp));
+});
+}
+/* ================= События ================= */
+$('playBtn').addEventListener('click', () => { if ($('playBtn').dataset.retry) { source = 'Загружаю слова…'; renderMenu(); setPlayState(); refreshWords(); } else startGame(); });
+$('againBtn').addEventListener('click', startGame);
+$('menuBtn').addEventListener('click', goMenu);
+$('statsBtn').addEventListener('click', () => { renderStats(); showScreen('stats'); haptic('select'); });
+$('backBtn').addEventListener('click', goMenu);
+$('pauseBtn').addEventListener('click', pause);
+$('resumeBtn').addEventListener('click', resume);
+$('quitBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); if (G) { G.paused = false; endGame(); } });
+optBtns.forEach(b => b.addEventListener('click', () => {
+if (!G || G.paused) return;
+if (G.waitingTap) return continueAfterMistake();
+answer(+b.dataset.i);
+}));
+field.addEventListener('click', () => { if (G && G.waitingTap && !G.paused) continueAfterMistake(); });
+window.addEventListener('keydown', e => {
+if (!G || $('game').classList.contains('hidden')) return;
+if (e.key === 'Escape') { G.paused ? resume() : pause(); return; }
+if (G.paused) return;
+if (G.waitingTap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); continueAfterMistake(); return; }
+const n = parseInt(e.key, 10);
+if (n >= 1 && n <= 4) { if (G.waitingTap) continueAfterMistake(); else answer(n - 1); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Store.save(true); } });
+if (tg) { try { tg.onEvent('deactivated', pause); } catch (e) {} }
+window.addEventListener('resize', () => { if (G) optBtns.forEach(b => fitText(b, 17, 10)); });
+/* ================= Запуск ================= */
+(async () => {
+await Store.load();
+let cached = null;
+try { cached = JSON.parse(localStorage.getItem('wordrain_rows') || 'null'); } catch (e) {}
+if (!(cached && setWords(cached, 'Слова из сохранённой копии таблицы'))) { if (!setWords(EMBEDDED_ROWS, 'Встроенная копия слов')) source = 'Загружаю слова…'; }
+renderMenu(); showScreen('menu');
+setPlayState();
+await refreshWords();
+})();
+async function refreshWords() {
+try {
+const rows = await loadSheet();
+if (setWords(rows, '')) {
+try { localStorage.setItem('wordrain_rows', JSON.stringify(rows)); } catch (e) {}
+source = `${allWords.length} ${plural(allWords.length, ['слово', 'слова', 'слов'])} из Google-таблицы`;
+}
+} catch (e) {
+source = allWords.length ? source + ' (таблица сейчас недоступна)' : 'Не удалось загрузить слова из таблицы. Проверь интернет.';
+}
+if ($('game').classList.contains('hidden')) renderMenu();
+setPlayState();
+}
+function setPlayState() {
+const b = $('playBtn');
+if (allWords.length) { b.textContent = 'Играть'; b.dataset.retry = ''; }
+else { b.textContent = /Не удалось/.test(source) ? 'Повторить загрузку' : 'Загружаю слова…'; b.dataset.retry = '1'; }
+}
+// для автотестов
+window.__wd = { parseRows, get G() { return G; }, get data() { return data; }, get groups() { return groups; }, answer: i => answer(i), cont: () => continueAfterMistake() };
+}
+</script>
+</body>
+</html>
